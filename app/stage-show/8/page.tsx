@@ -267,8 +267,8 @@ export default function StageShow8() {
   const seekHeldRef = useRef<number | null>(null);
   const scrubRef = useRef<HTMLInputElement | null>(null);
   const scrubbingRef = useRef(false);
-  const pendingGRef = useRef(0);
   const scrubDirtyRef = useRef(false);
+  const scrubBeatRef = useRef<number | null>(null);
   const seekTime = (g: number) => {
     const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
     let idx = DUR.length - 1;
@@ -283,8 +283,11 @@ export default function StageShow8() {
     seekHeldRef.current = off;
     setStep(target);
   };
+  /* Scrub like a video: the moment the thumb crosses into another beat,
+     cut the film there (beat-start, fresh mount — inner screens always
+     replay from their own 0, so mid-beat offsets would lie). Backward
+     drags land in the current loop; forward jumps remount fresh. */
   const previewScrub = (g: number) => {
-    pendingGRef.current = g;
     scrubDirtyRef.current = true;
     const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
     let idx = DUR.length - 1;
@@ -292,12 +295,21 @@ export default function StageShow8() {
       if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
     }
     if (timecodeRef.current) timecodeRef.current.textContent = `${fmt(gg)} / ${fmt(TOTAL)} · ${BEATS[idx]}`;
+    if (scrubBeatRef.current === idx) return;
+    scrubBeatRef.current = idx;
+    const s = stepRef.current;
+    const target = Math.floor(s / 6) * 6 + idx;
+    if (target === s) return;
+    seekHeldRef.current = 0;
+    setStep(target);
   };
   const commitScrub = () => {
-    if (!scrubDirtyRef.current) { scrubbingRef.current = false; return; }
-    scrubDirtyRef.current = false;
     scrubbingRef.current = false;
-    seekTime(pendingGRef.current);
+    scrubBeatRef.current = null;
+    if (!scrubDirtyRef.current) return;
+    scrubDirtyRef.current = false;
+    // Snap the thumb to the landed beat start — thumb == film time again.
+    if (scrubRef.current) scrubRef.current.value = String(STARTS[stepRef.current % 6]);
   };
 
   /* Retain the outgoing screen in the same commit as the cut, under its
@@ -388,7 +400,7 @@ export default function StageShow8() {
       const el = STARTS[ph] + tIn;
       if (scrubbingRef.current) { raf = requestAnimationFrame(loop); return; }
       // Quantize to the slider step so the thumb lands exactly where the film is.
-      if (scrubRef.current && document.activeElement !== scrubRef.current) scrubRef.current.value = String(Math.min(TOTAL, Math.round(el * 10) / 10));
+      if (scrubRef.current) scrubRef.current.value = String(Math.min(TOTAL, Math.round(el * 10) / 10));
       if (now - last > 120 && timecodeRef.current) {
         last = now;
         timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}${pausedRef.current ? ' - paused' : ''}`;
