@@ -264,6 +264,46 @@ export default function StageShow8() {
   const toggleRef = useRef(togglePaused);
   toggleRef.current = togglePaused;
 
+  /* Exact-timestamp seek. Forward-only: a target at/behind the playhead
+     (or on the current screen) cuts to the next loop, so every seek lands
+     on a fresh mount. /3 + /4 need their R trigger, so clamp to beat start. */
+  const seekHeldRef = useRef<number | null>(null);
+  const scrubRef = useRef<HTMLInputElement | null>(null);
+  const scrubbingRef = useRef(false);
+  const pendingGRef = useRef(0);
+  const scrubDirtyRef = useRef(false);
+  const seekTime = (g: number) => {
+    const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
+    let idx = DUR.length - 1;
+    for (let i = 0; i < DUR.length; i++) {
+      if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
+    }
+    let off = gg - STARTS[idx];
+    if ((idx === 3 || idx === 4) && off > 0.2) off = 0;
+    const s = stepRef.current;
+    let target = Math.floor(s / 7) * 7 + idx;
+    if (target <= s) target += 7;
+    seekHeldRef.current = off;
+    setStep(target);
+  };
+  const previewScrub = (g: number) => {
+    pendingGRef.current = g;
+    scrubDirtyRef.current = true;
+    const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
+    let idx = DUR.length - 1;
+    for (let i = 0; i < DUR.length; i++) {
+      if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
+    }
+    if (playheadRef.current) playheadRef.current.style.left = `${(gg / TOTAL) * 100}%`;
+    if (timecodeRef.current) timecodeRef.current.textContent = `${fmt(gg)} / ${fmt(TOTAL)} · ${BEATS[idx]}`;
+  };
+  const commitScrub = () => {
+    if (!scrubDirtyRef.current) { scrubbingRef.current = false; return; }
+    scrubDirtyRef.current = false;
+    scrubbingRef.current = false;
+    seekTime(pendingGRef.current);
+  };
+
   /* Retain the outgoing screen in the same commit as the cut, under its
      exact live key — otherwise its node unmounts before it can exit. */
   if (leavingStep !== step) {
@@ -350,7 +390,9 @@ export default function StageShow8() {
       const ph = s % 7;
       const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
       const el = STARTS[ph] + tIn;
+      if (scrubbingRef.current) { raf = requestAnimationFrame(loop); return; }
       if (playheadRef.current) playheadRef.current.style.left = `${(el / TOTAL) * 100}%`;
+      if (scrubRef.current && document.activeElement !== scrubRef.current) scrubRef.current.value = String(el);
       if (now - last > 120 && timecodeRef.current) {
         last = now;
         timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}${pausedRef.current ? ' - paused' : ''}`;
@@ -370,7 +412,8 @@ export default function StageShow8() {
 
   /* Reset the held clock whenever the film cuts to a new screen. */
   useEffect(() => {
-    heldRef.current = 0;
+    heldRef.current = seekHeldRef.current ?? 0;
+    seekHeldRef.current = null;
   }, [step]);
 
   /* Drive each screen keys + advance. Pause-aware: while paused the
@@ -469,6 +512,21 @@ export default function StageShow8() {
                 Hide (H)
               </button>
             </div>
+            <input
+              ref={scrubRef}
+              type="range"
+              min={0}
+              max={TOTAL}
+              step={0.1}
+              defaultValue={0}
+              aria-label="Seek to timestamp"
+              title="Drag to jump to any timestamp"
+              className="mb-1.5 w-full accent-primary"
+              onInput={(e) => previewScrub(parseFloat((e.target as HTMLInputElement).value))}
+              onPointerDown={() => { scrubbingRef.current = true; }}
+              onPointerUp={commitScrub}
+              onKeyUp={commitScrub}
+            />
             <div className="relative flex gap-[3px]">
               {BEATS.map((b, i) => {
                 const on = i === phase;
@@ -493,8 +551,9 @@ export default function StageShow8() {
                     {(TICKS[i] ?? []).map((tk) => (
                       <span
                         key={tk.t}
-                        title={`@${fmt(tk.t)} ${tk.label}`}
-                        className="absolute bottom-1 h-2 w-[2px] rounded-full bg-amber-500"
+                        title={`Jump to @${fmt(tk.t)} ${tk.label}`}
+                        onClick={(e) => { e.stopPropagation(); seekTime(STARTS[i] + tk.t); }}
+                        className="absolute bottom-1 h-2 w-[3px] cursor-pointer rounded-full bg-amber-500 hover:bg-amber-400"
                         style={{ left: `${(tk.t / DUR[i]) * 100}%` }}
                       />
                     ))}
