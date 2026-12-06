@@ -36,6 +36,7 @@ export default function Animation5Page() {
     }
     const tick = (now: number) => {
       if (last.current == null) last.current = now;
+      if ((window as any).__TARO_FILM_PAUSED) { last.current = now; raf.current = requestAnimationFrame(tick); return; }
       const dt = (now - last.current) / 1000;
       last.current = now;
       // Button center in unscaled layout coordinates - immune to the

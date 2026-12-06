@@ -230,6 +230,40 @@ export default function StageShow8() {
   const cycle = Math.floor(step / 7);
   const t = TRANSITIONS[variant];
 
+  /* Pause: freezes the outer cut clock, the inner rAF clocks (each
+     /animation screen skips its tick while the shared flag is set),
+     WAAPI entrances and CSS keyframes. Space / K or the rail button. */
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const heldRef = useRef(0);
+  const timersRef = useRef<number[]>([]);
+  const filmRootRef = useRef<HTMLDivElement | null>(null);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const togglePaused = () => {
+    if (!pausedRef.current) {
+      heldRef.current = Math.min(
+        heldRef.current + (performance.now() - mountRef.current) / 1000,
+        DUR[phaseRef.current],
+      );
+    }
+    const next = !pausedRef.current;
+    pausedRef.current = next;
+    (window as any).__TARO_FILM_PAUSED = next;
+    try {
+      const anims = filmRootRef.current?.getAnimations({ subtree: true }) ?? [];
+      (anims as Animation[]).forEach((a) => {
+        if (next) a.pause();
+        else a.play();
+      });
+    } catch {
+      /* getAnimations unavailable: outer + rAF clocks still freeze */
+    }
+    setPaused(next);
+  };
+  const toggleRef = useRef(togglePaused);
+  toggleRef.current = togglePaused;
+
   /* Retain the outgoing screen in the same commit as the cut, under its
      exact live key — otherwise its node unmounts before it can exit. */
   if (leavingStep !== step) {
@@ -244,6 +278,11 @@ export default function StageShow8() {
 
   useEffect(() => {
     setReduced(!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    (window as any).__TARO_FILM_PAUSED = false;
+    return () => {
+      (window as any).__TARO_FILM_PAUSED = false;
+      pausedRef.current = false;
+    };
   }, []);
 
   /* Release the outgoing node once its exit has played through. */
@@ -287,6 +326,11 @@ export default function StageShow8() {
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
+      if (k === ' ' || k === 'k' || k === 'K') {
+        e.preventDefault();
+        toggleRef.current();
+        return;
+      }
       let idx = -1;
       if (k >= '1' && k <= '9') idx = Number(k) - 1;
       else if (k === '0') idx = 9;
@@ -304,12 +348,12 @@ export default function StageShow8() {
     const loop = (now: number) => {
       const s = stepRef.current;
       const ph = s % 7;
-      const tIn = Math.min(Math.max((now - mountRef.current) / 1000, 0), DUR[ph]);
+      const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
       const el = STARTS[ph] + tIn;
       if (playheadRef.current) playheadRef.current.style.left = `${(el / TOTAL) * 100}%`;
       if (now - last > 120 && timecodeRef.current) {
         last = now;
-        timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}`;
+        timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}${pausedRef.current ? ' - paused' : ''}`;
       }
       raf = requestAnimationFrame(loop);
     };
@@ -324,15 +368,27 @@ export default function StageShow8() {
     setStep(target);
   };
 
-  /* Drive each screen's own keys, then advance. Timed from reveal. */
+  /* Reset the held clock whenever the film cuts to a new screen. */
   useEffect(() => {
+    heldRef.current = 0;
+  }, [step]);
+
+  /* Drive each screen keys + advance. Pause-aware: while paused the
+     clock freezes (timers cleared, elapsed held); on resume the
+     remaining presses + cut are rescheduled from the held elapsed time. */
+  useEffect(() => {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    timersRef.current = [];
+    if (pausedRef.current) return;
     mountRef.current = performance.now();
-    const timers: number[] = [];
+    const base = heldRef.current;
     const press = (key: string, at: number) => {
-      timers.push(
+      const delay = at - base;
+      if (delay <= 0) return;
+      timersRef.current.push(
         window.setTimeout(
           () => window.dispatchEvent(new KeyboardEvent('keydown', { key })),
-          at * 1000,
+          delay * 1000,
         ),
       );
     };
@@ -345,16 +401,19 @@ export default function StageShow8() {
     // /3 and /4 play once per R: their builds finished while hidden.
     if (phase === 3) press('r', 0.2);
     if (phase === 4) press('r', 0.2);
-    timers.push(window.setTimeout(() => setStep((s) => s + 1), DUR[phase] * 1000));
+    const remain = Math.max(0, DUR[phase] - base);
+    timersRef.current.push(window.setTimeout(() => setStep((s) => s + 1), remain * 1000));
     return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      timersRef.current = [];
     };
-  }, [step, phase]);
+  }, [step, phase, paused]);
 
   const warm = WARM[phase] ?? [];
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-background">
+    <div ref={filmRootRef} data-film-paused={paused || undefined} className="fixed inset-0 overflow-hidden bg-background">
+      <style>{`[data-film-paused] *{animation-play-state:paused !important}`}</style>
       {[0, 1, 2, 3, 4, 5, 6].map((idx) => {
         const isVis = idx === phase;
         const isWarm = warm.includes(idx);
@@ -388,6 +447,14 @@ export default function StageShow8() {
         <div className="fixed inset-x-4 bottom-4 z-[90]">
           <div className="rounded-2xl border border-border bg-card/95 px-3 pb-2.5 pt-2 shadow-xl backdrop-blur">
             <div className="flex items-center justify-between gap-3 pb-1.5">
+              <button
+                onClick={togglePaused}
+                aria-pressed={paused}
+                title="Pause / resume (Space)"
+                className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold text-foreground hover:bg-muted"
+              >
+                {paused ? 'Resume' : 'Pause'}
+              </button>
               <span ref={timecodeRef} className="text-[11px] font-semibold tabular-nums text-foreground">
                 0:00.0 / {fmt(TOTAL)} · {BEATS[0]}
               </span>

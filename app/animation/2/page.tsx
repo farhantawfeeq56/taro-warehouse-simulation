@@ -32,6 +32,7 @@ export default function Animation2Page() {
     }
     const tick = (now: number) => {
       if (last.current == null) last.current = now;
+      if ((window as any).__TARO_FILM_PAUSED) { last.current = now; raf.current = requestAnimationFrame(tick); return; }
       const dt = (now - last.current) / 1000;
       last.current = now;
       // Measure the real button center so the cursor lands exactly on it.
