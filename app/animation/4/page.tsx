@@ -90,10 +90,14 @@ export default function Animation4Page() {
     setPlaying(true);
   };
 
-  // R replays. Nothing else ever starts it.
+  // R replays. Nothing else ever starts it. While pre-mounted hidden as
+  // the film's next beat, ignore R (e.g. /3's synthetic press) — otherwise
+  // we'd start early and reveal mid-AI instead of on the table.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'r') replay();
+      if (e.key.toLowerCase() !== 'r') return;
+      if (stageRef.current?.closest('[aria-hidden="true"]')) return;
+      replay();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
