@@ -7,7 +7,7 @@
  * nothing restyled, no labels added). This page only choreographs them:
  *
  * /1 → (Generate press) → /6 → (arrows through all 4) → /2 → (Simulate
- * press) → /3 → (plays once) → /4 → (plays once) → /5 → (Generate press)
+ * press) → /3 → (plays once) → /5 → (Generate press)
  * → /7 → loop.
  *
  * Variant rig (vartest): 10 transition styles in TRANSITIONS, switched from
@@ -21,7 +21,7 @@
  * - Layered timing: opacity lands around 62% of the move while scale and
  *   blur keep settling to 100% — one gesture with a soft settle.
  * - The outgoing screen keeps its live DOM node through the whole exit.
- * - Build frames never flash: idle screens (/6, /3, /4) mount hidden ahead
+ * - Build frames never flash: idle screens (/6, /3, /5) mount hidden ahead
  *   of time; auto-playing screens (/1 /2 /5 /7) mount fresh at reveal.
  */
 
@@ -30,21 +30,20 @@ import A1 from '@/app/animation/1/page';
 import A6 from '@/app/animation/6/page';
 import A2 from '@/app/animation/2/page';
 import A3 from '@/app/animation/3/page';
-import A4 from '@/app/animation/4/page';
 import A5 from '@/app/animation/5/page';
 import A7 from '@/app/animation/7/page';
 
 /* Reveal → cut, in seconds. Press-frame cuts use each screen's own constants:
-   /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5. */
-const DUR = [12.35, 4.9, 2.4, 4.2, 9.3, 2.4, 3.2];
+   /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3. */
+const DUR = [12.35, 4.9, 2.4, 4.2, 2.4, 3.2];
 
 /* Idle-until-triggered screens to keep mounted (hidden) while visible. */
 const WARM: Record<number, number[]> = { 0: [1], 1: [3], 2: [3], 3: [4] };
 
-const SCREENS = [A1, A6, A2, A3, A4, A5, A7];
+const SCREENS = [A1, A6, A2, A3, A5, A7];
 
 /* Video rail metadata — exact ranges + keyframe ticks for precise notes. */
-const BEATS = ['/1 · Config', '/6 · Warehouses', '/2 · Simulate', '/3 · Routes', '/4 · Table → AI', '/5 · Generate', '/7 · Taro'];
+const BEATS = ['/1 · Config', '/6 · Warehouses', '/2 · Simulate', '/3 · Routes', '/5 · Generate', '/7 · Taro'];
 const TICKS: Record<number, { t: number; label: string }[]> = {
   0: [{ t: 12.2, label: 'Generate press (CLICK_T) → cut @12.35' }],
   1: [
@@ -54,9 +53,8 @@ const TICKS: Record<number, { t: number; label: string }[]> = {
   ],
   2: [{ t: 2.25, label: 'Simulate press → cut @2.4' }],
   3: [{ t: 0.2, label: 'R (auto) · run 3.0s' }],
-  4: [{ t: 0.2, label: 'R (auto) · run 8.5s' }],
-  5: [{ t: 2.25, label: 'Generate press → cut @2.4' }],
-  6: [],
+  4: [{ t: 2.25, label: 'Generate press → cut @2.4' }],
+  5: [],
 };
 const STARTS: number[] = [];
 let TOTAL = 0;
@@ -226,8 +224,8 @@ export default function StageShow8() {
   const mountRef = useRef(0);
   const playheadRef = useRef<HTMLDivElement>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
-  const phase = step % 7;
-  const cycle = Math.floor(step / 7);
+  const phase = step % 6;
+  const cycle = Math.floor(step / 6);
   const t = TRANSITIONS[variant];
 
   /* Pause: freezes the outer cut clock, the inner rAF clocks (each
@@ -266,7 +264,7 @@ export default function StageShow8() {
 
   /* Exact-timestamp seek. Forward-only: a target at/behind the playhead
      (or on the current screen) cuts to the next loop, so every seek lands
-     on a fresh mount. /3 + /4 need their R trigger, so clamp to beat start. */
+     on a fresh mount. /3 needs its R trigger, so clamp to beat start. */
   const seekHeldRef = useRef<number | null>(null);
   const scrubRef = useRef<HTMLInputElement | null>(null);
   const scrubbingRef = useRef(false);
@@ -279,10 +277,10 @@ export default function StageShow8() {
       if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
     }
     let off = gg - STARTS[idx];
-    if ((idx === 3 || idx === 4) && off > 0.2) off = 0;
+    if (idx === 3 && off > 0.2) off = 0;
     const s = stepRef.current;
-    let target = Math.floor(s / 7) * 7 + idx;
-    if (target <= s) target += 7;
+    let target = Math.floor(s / 6) * 6 + idx;
+    if (target <= s) target += 6;
     seekHeldRef.current = off;
     setStep(target);
   };
@@ -309,8 +307,8 @@ export default function StageShow8() {
   if (leavingStep !== step) {
     setLeavingStep(step);
     if (step > 0) {
-      const prev = (step - 1) % 7;
-      setLeaving({ idx: prev, key: `${Math.floor((step - 1) / 7)}-${prev}` });
+      const prev = (step - 1) % 6;
+      setLeaving({ idx: prev, key: `${Math.floor((step - 1) / 6)}-${prev}` });
     } else {
       setLeaving(null);
     }
@@ -387,7 +385,7 @@ export default function StageShow8() {
     let last = 0;
     const loop = (now: number) => {
       const s = stepRef.current;
-      const ph = s % 7;
+      const ph = s % 6;
       const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
       const el = STARTS[ph] + tIn;
       if (scrubbingRef.current) { raf = requestAnimationFrame(loop); return; }
@@ -405,8 +403,8 @@ export default function StageShow8() {
 
   const seek = (idx: number) => {
     const s = stepRef.current;
-    let target = Math.floor(s / 7) * 7 + idx;
-    if (target <= s) target += 7;
+    let target = Math.floor(s / 6) * 6 + idx;
+    if (target <= s) target += 6;
     setStep(target);
   };
 
@@ -441,9 +439,8 @@ export default function StageShow8() {
       press('ArrowRight', 2.4);
       press('ArrowRight', 3.6);
     }
-    // /3 and /4 play once per R: their builds finished while hidden.
+    // /3 plays once per R: its build finished while hidden.
     if (phase === 3) press('r', 0.2);
-    if (phase === 4) press('r', 0.2);
     const remain = Math.max(0, DUR[phase] - base);
     timersRef.current.push(window.setTimeout(() => setStep((s) => s + 1), remain * 1000));
     return () => {
@@ -457,7 +454,7 @@ export default function StageShow8() {
   return (
     <div ref={filmRootRef} data-film-paused={paused || undefined} className="fixed inset-0 overflow-hidden bg-background">
       <style>{`[data-film-paused] *{animation-play-state:paused !important}`}</style>
-      {[0, 1, 2, 3, 4, 5, 6].map((idx) => {
+      {[0, 1, 2, 3, 4, 5].map((idx) => {
         const isVis = idx === phase;
         const isWarm = warm.includes(idx);
         const isLeaving = leaving?.idx === idx;
