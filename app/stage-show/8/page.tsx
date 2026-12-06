@@ -10,7 +10,7 @@
  * press) → /3 → (plays once) → /4 → (plays once) → /5 → (Generate press)
  * → /7 → loop.
  *
- * Fixed film cuts: /1→/6 dolly in, /6→/2 cover push, /2→/3 dolly in,
+ * Fixed film cuts: /1→/6 dolly in, /6→/2 button tap, /2→/3 dolly in,
  * /3→/4 dolly in, /4→/5 blur melt, /5→/7 + loop dolly in.
  *
  * Transition design (wrapper-level keyframes, Web Animations API):
@@ -211,6 +211,23 @@ const TRANSITIONS: Transition[] = [
     exitKf: [{ opacity: '0', offset: 0 }],
     exitDur: 1, exitEase: 'linear', hold: 60,
   },
+  {
+    // Button tap — no page slide. Outgoing dips + dims like a pressed
+    // button, incoming fades in place. For /6→/2: the story beat is just
+    // pressing ahead, not closing a page.
+    name: 'Button tap',
+    enterKf: [
+      { opacity: '0', transform: 'scale(0.99)', offset: 0 },
+      { opacity: '1', transform: 'scale(1)', offset: 1 },
+    ],
+    enterDur: 420, enterDelay: 120, enterEase: EXPO_OUT,
+    exitKf: [
+      { opacity: '1', transform: 'scale(1)', filter: 'brightness(1)', offset: 0 },
+      { opacity: '1', transform: 'scale(0.972)', filter: 'brightness(0.9)', offset: 0.4 },
+      { opacity: '0', transform: 'scale(0.972)', filter: 'brightness(0.9)', offset: 1 },
+    ],
+    exitDur: 420, exitEase: EASE_IN, hold: 640,
+  },
 ];
 
 export default function StageShow8() {
@@ -227,9 +244,9 @@ export default function StageShow8() {
   const phase = step % 7;
   const cycle = Math.floor(step / 7);
   // Chosen film cuts (edge i = screen i → next, looping): /1→/6 dolly in,
-  // /6→/2 cover push, /2→/3 + /3→/4 dolly in, /4→/5 blur melt,
+  // /6→/2 button tap, /2→/3 + /3→/4 dolly in, /4→/5 blur melt,
   // /5→/7 + loop dolly in.
-  const t = TRANSITIONS[[4, 8, 4, 4, 6, 4, 4][(phase + 6) % 7]];
+  const t = TRANSITIONS[[4, 10, 4, 4, 6, 4, 4][(phase + 6) % 7]];
 
   /* Pause: freezes the outer cut clock, the inner rAF clocks (each
      /animation screen skips its tick while the shared flag is set),
