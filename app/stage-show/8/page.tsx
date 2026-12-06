@@ -265,10 +265,8 @@ export default function StageShow8() {
      (or on the current screen) cuts to the next loop, so every seek lands
      on a fresh mount. /3 needs its R trigger, so clamp to beat start. */
   const seekHeldRef = useRef<number | null>(null);
-  const scrubRef = useRef<HTMLInputElement | null>(null);
-  const scrubbingRef = useRef(false);
-  const scrubDirtyRef = useRef(false);
-  const scrubBeatRef = useRef<number | null>(null);
+  // Same-beat nudges bump this so the beat remounts fresh at the new offset.
+  const [replay, setReplay] = useState(0);
   const seekTime = (g: number) => {
     const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
     let idx = DUR.length - 1;
@@ -283,34 +281,32 @@ export default function StageShow8() {
     seekHeldRef.current = off;
     setStep(target);
   };
-  /* Scrub like a video: the moment the thumb crosses into another beat,
-     cut the film there (beat-start, fresh mount — inner screens always
-     replay from their own 0, so mid-beat offsets would lie). Backward
-     drags land in the current loop; forward jumps remount fresh. */
-  const previewScrub = (g: number) => {
-    scrubDirtyRef.current = true;
-    const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
+  /* ±0.5s steppers. Same beat → restart it at the nudged offset (fresh
+     mount, timers rescheduled). Another beat → cut there (fresh mount,
+     backward allowed, no next-loop push). */
+  const stepDelta = (d: number) => {
+    const s = stepRef.current;
+    const ph = s % 6;
+    const el = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((performance.now() - mountRef.current) / 1000, 0)), DUR[ph]);
+    const g = Math.min(Math.max(STARTS[ph] + el + d, 0), TOTAL - 0.01);
     let idx = DUR.length - 1;
     for (let i = 0; i < DUR.length; i++) {
-      if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
+      if (g < STARTS[i] + DUR[i]) { idx = i; break; }
     }
-    if (timecodeRef.current) timecodeRef.current.textContent = `${fmt(gg)} / ${fmt(TOTAL)} · ${BEATS[idx]}`;
-    if (scrubBeatRef.current === idx) return;
-    scrubBeatRef.current = idx;
-    const s = stepRef.current;
+    let off = g - STARTS[idx];
+    if (idx === 3 && off > 0.2) off = 0;
     const target = Math.floor(s / 6) * 6 + idx;
-    if (target === s) return;
-    seekHeldRef.current = 0;
+    if (target === s) {
+      heldRef.current = off;
+      seekHeldRef.current = null;
+      setReplay((r) => r + 1);
+      return;
+    }
+    seekHeldRef.current = off;
     setStep(target);
   };
-  const commitScrub = () => {
-    scrubbingRef.current = false;
-    scrubBeatRef.current = null;
-    if (!scrubDirtyRef.current) return;
-    scrubDirtyRef.current = false;
-    // Snap the thumb to the landed beat start — thumb == film time again.
-    if (scrubRef.current) scrubRef.current.value = String(STARTS[stepRef.current % 6]);
-  };
+  const stepDeltaRef = useRef(stepDelta);
+  stepDeltaRef.current = stepDelta;
 
   /* Retain the outgoing screen in the same commit as the cut, under its
      exact live key — otherwise its node unmounts before it can exit. */
@@ -379,6 +375,8 @@ export default function StageShow8() {
         toggleRef.current();
         return;
       }
+      if (k === ',') { stepDeltaRef.current(-0.5); return; }
+      if (k === '.') { stepDeltaRef.current(0.5); return; }
       let idx = -1;
       if (k >= '1' && k <= '9') idx = Number(k) - 1;
       else if (k === '0') idx = 9;
@@ -398,9 +396,6 @@ export default function StageShow8() {
       const ph = s % 6;
       const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
       const el = STARTS[ph] + tIn;
-      if (scrubbingRef.current) { raf = requestAnimationFrame(loop); return; }
-      // Quantize to the slider step so the thumb lands exactly where the film is.
-      if (scrubRef.current) scrubRef.current.value = String(Math.min(TOTAL, Math.round(el * 10) / 10));
       if (now - last > 120 && timecodeRef.current) {
         last = now;
         timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}${pausedRef.current ? ' - paused' : ''}`;
@@ -457,7 +452,7 @@ export default function StageShow8() {
       timersRef.current.forEach((timer) => window.clearTimeout(timer));
       timersRef.current = [];
     };
-  }, [step, phase, paused]);
+  }, [step, phase, paused, replay]);
 
   const warm = WARM[phase] ?? [];
 
@@ -470,7 +465,7 @@ export default function StageShow8() {
         const isLeaving = leaving?.idx === idx;
         if (!isVis && !isWarm && !isLeaving) return null;
         const C = SCREENS[idx];
-        const renderKey = isLeaving && leaving ? leaving.key : `${cycle}-${idx}`;
+        const renderKey = isLeaving && leaving ? leaving.key : `${cycle}-${idx}-r${replay}`;
         return (
           <div
             key={renderKey}
@@ -492,7 +487,7 @@ export default function StageShow8() {
         );
       })}
 
-      {/* Video rail — beats, keyframe ticks, slider scrub, click-to-seek. */}
+      {/* Video rail — beats, keyframe ticks, ±0.5s steppers, click-to-seek. */}
       {chrome && (
         <div className="fixed inset-x-4 bottom-4 z-[90]">
           <div className="rounded-2xl border border-border bg-card/95 px-3 pb-2.5 pt-2 shadow-xl backdrop-blur">
@@ -519,24 +514,24 @@ export default function StageShow8() {
                 Hide (H)
               </button>
             </div>
-            <input
-              ref={scrubRef}
-              type="range"
-              min={0}
-              max={TOTAL}
-              step={0.1}
-              defaultValue={0}
-              aria-label="Seek to timestamp"
-              title="Drag to jump to any timestamp"
-              className="mb-1.5 w-full accent-primary"
-              onInput={(e) => previewScrub(parseFloat((e.target as HTMLInputElement).value))}
-              onPointerDown={() => { scrubbingRef.current = true; }}
-              onPointerUp={commitScrub}
-              onPointerCancel={commitScrub}
-              onFocus={() => { scrubbingRef.current = true; }}
-              onBlur={commitScrub}
-              onKeyUp={commitScrub}
-            />
+            <div className="mb-1.5 flex gap-[3px]">
+              <button
+                onClick={() => stepDeltaRef.current(-0.5)}
+                title="Back 0.5s (,)"
+                aria-label="Back 0.5 seconds"
+                className="flex-1 rounded-lg border border-border px-2 py-1 text-[11px] font-bold tabular-nums text-foreground transition-colors hover:bg-muted"
+              >
+                ← 0.5s
+              </button>
+              <button
+                onClick={() => stepDeltaRef.current(0.5)}
+                title="Forward 0.5s (.)"
+                aria-label="Forward 0.5 seconds"
+                className="flex-1 rounded-lg border border-border px-2 py-1 text-[11px] font-bold tabular-nums text-foreground transition-colors hover:bg-muted"
+              >
+                0.5s →
+              </button>
+            </div>
             <div className="relative flex gap-[3px]">
               {BEATS.map((b, i) => {
                 const on = i === phase;
