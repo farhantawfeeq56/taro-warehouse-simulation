@@ -79,25 +79,40 @@ export default function Animation6Page() {
     return () => ro.disconnect();
   }, []);
 
-  // Generate the active warehouse lazily, once each.
+  // Build all four warehouses once, upfront — so arrow-switching never flashes loading.
   useEffect(() => {
-    if (sessions[active]) return;
-    const t = setTimeout(() => {
-      const s = generateWarehouseSession(SHOWCASES[active].config, ORDER_COUNT, AVG_ORDER_SIZE);
-      setSessions((prev) => {
-        if (prev[active]) return prev;
-        const next = [...prev];
-        next[active] = s;
-        return next;
-      });
-    }, 30);
-    return () => clearTimeout(t);
-  }, [active, sessions]);
+    let cancelled = false;
+    const build = async () => {
+      for (let i = 0; i < SHOWCASES.length; i++) {
+        await new Promise((r) => setTimeout(r, 30));
+        if (cancelled) return;
+        let s: Session | null = null;
+        try {
+          s = generateWarehouseSession(SHOWCASES[i].config, ORDER_COUNT, AVG_ORDER_SIZE);
+        } catch {
+          s = null;
+        }
+        const done = s;
+        setSessions((prev) => {
+          if (prev[i]) return prev;
+          const next = [...prev];
+          next[i] = done;
+          return next;
+        });
+      }
+    };
+    build();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const session = sessions[active];
+  // While a later warehouse is still building, hold the last ready one — never flash loading mid-tour.
+  const visible = session ?? [...sessions].slice(0, active).reverse().find(Boolean) ?? sessions.find(Boolean) ?? null;
 
-  const W = session?.warehouse.width ?? 0;
-  const H = session?.warehouse.height ?? 0;
+  const W = visible?.warehouse.width ?? 0;
+  const H = visible?.warehouse.height ?? 0;
   const logicalW = W * CELL_SIZE;
   const logicalH = H * CELL_SIZE;
   // Same size as the main page, at 80% like /animation/3.
@@ -111,7 +126,7 @@ export default function Animation6Page() {
   return (
     <div className="h-screen overflow-hidden bg-muted/20">
       <div ref={stageRef} className="relative flex h-full w-full items-center justify-center">
-        {!session ? (
+        {!visible ? (
           <p className="animate-pulse text-sm text-text-secondary">Preparing warehouse…</p>
         ) : (
           <div
@@ -121,7 +136,7 @@ export default function Animation6Page() {
             <div className="relative" style={{ width: logicalW, height: logicalH }}>
               <WarehouseSvgRenderer
                 warehouseId={`a8-${active}`}
-                warehouse={session.warehouse}
+                warehouse={visible.warehouse}
                 onWarehouseChange={() => {}}
                 selectedTool="select"
                 activeRoute={null}
