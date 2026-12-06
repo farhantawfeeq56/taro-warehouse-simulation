@@ -339,13 +339,13 @@ export default function StageShow8() {
   /* Enter: staged off-canvas, holds, decelerates in with a settle. */
   useLayoutEffect(() => {
     if (reduced) return;
-    nodes.current.get(`${cycle}-${phase}`)?.animate(t.enterKf, {
+    nodes.current.get(`${cycle}-${phase}-r${replay}`)?.animate(t.enterKf, {
       duration: t.enterDur,
       delay: t.enterDelay,
       easing: t.enterEase,
       fill: 'both',
     });
-  }, [step, phase, cycle, reduced, t]);
+  }, [step, phase, cycle, reduced, t, replay]);
 
   /* Exit: accelerates out the moment the cut lands. */
   const leavingKey = leaving?.key;
