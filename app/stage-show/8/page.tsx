@@ -35,8 +35,9 @@ import A7 from '@/app/animation/7/page';
 
 /* Reveal → cut, in seconds. Press-frame cuts use each screen's own constants:
    /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5.
-   /3 cuts 0.3s after its run settles; /4 cuts 0.5s after typing ends. */
-const DUR = [12.35, 4.9, 2.4, 3.5, 7.3, 2.4, 3.2];
+   /3 cuts 0.3s after its run settles; /4 cuts 0.5s after typing ends;
+   /6 cuts 0.8s after landing on warehouse 4. */
+const DUR = [12.35, 2.6, 2.4, 3.5, 7.3, 2.4, 3.2];
 
 /* Idle-until-triggered screens to keep mounted (hidden) while visible. /3 also
    pre-builds during /1 so its warehouses + simulations are ready at reveal.
