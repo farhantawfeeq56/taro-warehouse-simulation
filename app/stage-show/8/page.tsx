@@ -315,7 +315,8 @@ export default function StageShow8() {
     setLeavingStep(step);
     if (step > 0) {
       const prev = (step - 1) % 6;
-      setLeaving({ idx: prev, key: `${Math.floor((step - 1) / 6)}-${prev}` });
+      // Exact live key (incl. replay) — otherwise the node remounts fresh and flashes.
+      setLeaving({ idx: prev, key: `${Math.floor((step - 1) / 6)}-${prev}-r${replay}` });
     } else {
       setLeaving(null);
     }
