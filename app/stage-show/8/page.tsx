@@ -20,7 +20,7 @@
  * - Layered timing: opacity lands around 62% of the move while scale and
  *   blur keep settling to 100% — one gesture with a soft settle.
  * - The outgoing screen keeps its live DOM node through the whole exit.
- * - Build frames never flash: idle screens (/6, /3, /4, /5) mount hidden ahead
+ * - Build frames never flash: idle screens (/6, /3, /4) mount hidden ahead
  *   of time; auto-playing screens (/1 /2 /5 /7) mount fresh at reveal.
  */
 
@@ -34,12 +34,14 @@ import A5 from '@/app/animation/5/page';
 import A7 from '@/app/animation/7/page';
 
 /* Reveal → cut, in seconds. Press-frame cuts use each screen's own constants:
-   /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5. */
-const DUR = [12.35, 4.9, 2.4, 4.2, 9.3, 2.4, 3.2];
+   /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5.
+   /3 cuts 0.3s after its run settles; /4 cuts 0.5s after typing ends. */
+const DUR = [12.35, 4.9, 2.4, 3.5, 7.3, 2.4, 3.2];
 
 /* Idle-until-triggered screens to keep mounted (hidden) while visible. /3 also
-   pre-builds during /1 so its warehouses + simulations are ready at reveal. */
-const WARM: Record<number, number[]> = { 0: [1, 3], 1: [3], 2: [3], 3: [4], 4: [5] };
+   pre-builds during /1 so its warehouses + simulations are ready at reveal.
+   /5 is NOT warmed: it auto-runs on mount, so it mounts fresh at reveal. */
+const WARM: Record<number, number[]> = { 0: [1, 3], 1: [3], 2: [3], 3: [4] };
 
 const SCREENS = [A1, A6, A2, A3, A4, A5, A7];
 
