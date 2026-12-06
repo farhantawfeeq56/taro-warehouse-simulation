@@ -49,8 +49,8 @@ const TICKS: Record<number, { t: number; label: string }[]> = {
   0: [{ t: 12.2, label: 'Generate press (CLICK_T) → cut @12.35' }],
   1: [
     { t: 1.2, label: 'ArrowRight → warehouse 2' },
-    { t: 2.4, label: 'ArrowRight → warehouse 3' },
-    { t: 3.6, label: 'ArrowRight → warehouse 4' },
+    { t: 1.5, label: 'ArrowRight → warehouse 3 (rapid)' },
+    { t: 1.8, label: 'ArrowRight → warehouse 4 (rapid)' },
   ],
   2: [{ t: 2.25, label: 'Simulate press → cut @2.4' }],
   3: [{ t: 0.2, label: 'R (auto) · run 3.0s' }],
@@ -456,11 +456,12 @@ export default function StageShow8() {
         ),
       );
     };
-    // /6 is arrow-driven: walk through all four warehouses, then cut.
+    // /6 is arrow-driven: 1→2 as normal, then a rapid 2→3→4 to land on
+    // the last warehouse, then cut.
     if (phase === 1) {
       press('ArrowRight', 1.2);
-      press('ArrowRight', 2.4);
-      press('ArrowRight', 3.6);
+      press('ArrowRight', 1.5);
+      press('ArrowRight', 1.8);
     }
     // /3 and /4 play once per R: their builds finished while hidden.
     if (phase === 3) press('r', 0.2);
