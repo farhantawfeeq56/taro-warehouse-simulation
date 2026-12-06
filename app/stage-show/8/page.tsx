@@ -222,7 +222,6 @@ export default function StageShow8() {
   const stepRef = useRef(step);
   stepRef.current = step;
   const mountRef = useRef(0);
-  const playheadRef = useRef<HTMLDivElement>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const phase = step % 6;
   const cycle = Math.floor(step / 6);
@@ -262,7 +261,7 @@ export default function StageShow8() {
   const toggleRef = useRef(togglePaused);
   toggleRef.current = togglePaused;
 
-  /* Exact-timestamp seek. Forward-only: a target at/behind the playhead
+  /* Exact-timestamp seek. Forward-only: a target at/behind the slider
      (or on the current screen) cuts to the next loop, so every seek lands
      on a fresh mount. /3 needs its R trigger, so clamp to beat start. */
   const seekHeldRef = useRef<number | null>(null);
@@ -292,7 +291,6 @@ export default function StageShow8() {
     for (let i = 0; i < DUR.length; i++) {
       if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
     }
-    if (playheadRef.current) playheadRef.current.style.left = `${(gg / TOTAL) * 100}%`;
     if (timecodeRef.current) timecodeRef.current.textContent = `${fmt(gg)} / ${fmt(TOTAL)} · ${BEATS[idx]}`;
   };
   const commitScrub = () => {
@@ -379,7 +377,7 @@ export default function StageShow8() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  /* Playhead + timecode — direct DOM writes, no re-renders. */
+  /* Slider + timecode — direct DOM writes, no re-renders. */
   useEffect(() => {
     let raf = 0;
     let last = 0;
@@ -389,7 +387,6 @@ export default function StageShow8() {
       const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
       const el = STARTS[ph] + tIn;
       if (scrubbingRef.current) { raf = requestAnimationFrame(loop); return; }
-      if (playheadRef.current) playheadRef.current.style.left = `${(el / TOTAL) * 100}%`;
       if (scrubRef.current && document.activeElement !== scrubRef.current) scrubRef.current.value = String(el);
       if (now - last > 120 && timecodeRef.current) {
         last = now;
@@ -482,7 +479,7 @@ export default function StageShow8() {
         );
       })}
 
-      {/* Video rail — beats, keyframe ticks, playhead, click-to-seek. */}
+      {/* Video rail — beats, keyframe ticks, slider scrub, click-to-seek. */}
       {chrome && (
         <div className="fixed inset-x-4 bottom-4 z-[90]">
           <div className="rounded-2xl border border-border bg-card/95 px-3 pb-2.5 pt-2 shadow-xl backdrop-blur">
@@ -557,12 +554,6 @@ export default function StageShow8() {
                   </button>
                 );
               })}
-              <div
-                ref={playheadRef}
-                aria-hidden
-                className="pointer-events-none absolute -bottom-1 -top-1 w-[2px] rounded-full bg-primary"
-                style={{ left: '0%' }}
-              />
             </div>
           </div>
         </div>
