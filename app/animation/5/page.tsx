@@ -12,8 +12,8 @@ const easeInOutCubic = (t: number) =>
 
 /* ── Timeline (seconds, loops) - like /animation/2 ── */
 const TOTAL = 9;
-const FLY_T0 = 1.4;
-const CLICK_T = 2.25;
+const FLY_T0 = 0.2;
+const CLICK_T = 1.1;
 const OUT_T0 = 6.4;
 
 export default function Animation5Page() {

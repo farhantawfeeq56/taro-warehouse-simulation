@@ -34,10 +34,10 @@ import A5 from '@/app/animation/5/page';
 import A7 from '@/app/animation/7/page';
 
 /* Reveal → cut, in seconds. Press-frame cuts use each screen's own constants:
-   /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5.
+   /1 CLICK_T=12.2, /2 CLICK_T=2.25, /5 CLICK_T=1.1, /3 TOTAL=3, /4 TOTAL=8.5.
    /3 cuts 0.3s after its run settles; /4 cuts 0.5s after typing ends;
    /6 cuts 0.8s after landing on warehouse 4. */
-const DUR = [12.35, 2.6, 2.4, 3.5, 7.3, 2.4, 3.2];
+const DUR = [12.35, 2.6, 2.4, 3.5, 7.3, 1.25, 3.2];
 
 /* Idle-until-triggered screens to keep mounted (hidden) while visible. /3 also
    pre-builds during /1 so its warehouses + simulations are ready at reveal.
@@ -58,7 +58,7 @@ const TICKS: Record<number, { t: number; label: string }[]> = {
   2: [{ t: 2.25, label: 'Simulate press → cut @2.4' }],
   3: [{ t: 0.2, label: 'R (auto) · run 3.0s' }],
   4: [{ t: 0.2, label: 'R (auto) · run 8.5s' }],
-  5: [{ t: 2.25, label: 'Generate press → cut @2.4' }],
+  5: [{ t: 1.1, label: 'Generate press → cut @1.25' }],
   6: [],
 };
 const STARTS: number[] = [];
