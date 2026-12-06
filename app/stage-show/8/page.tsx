@@ -10,9 +10,8 @@
  * press) → /3 → (plays once) → /5 → (full 9s generate loop)
  * → /7 → loop.
  *
- * Variant rig (vartest): 10 transition styles in TRANSITIONS, switched from
- * the floating toolbar (bottom-right) or keys 1–9 / 0. The film keeps
- * looping; picking a variant replays the current screen's entrance with it.
+ * Fixed film cuts: /1→/6 dolly in, /6→/2 cover push, /2→/3 dolly in,
+ * /3→/5 blur melt, /5→/7 + loop dolly in.
  *
  * Transition design (wrapper-level keyframes, Web Animations API):
  * - Spatial model: the story moves forward, so most variants push left.
@@ -217,7 +216,6 @@ export default function StageShow8() {
   const [leaving, setLeaving] = useState<{ idx: number; key: string } | null>(null);
   const [leavingStep, setLeavingStep] = useState(0);
   const [reduced, setReduced] = useState(true);
-  const [variant, setVariant] = useState(0);
   const [chrome, setChrome] = useState(true);
   const nodes = useRef(new Map<string, HTMLElement>());
   const stepRef = useRef(step);
@@ -226,7 +224,9 @@ export default function StageShow8() {
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const phase = step % 6;
   const cycle = Math.floor(step / 6);
-  const t = TRANSITIONS[variant];
+  // Chosen film cuts (edge i = screen i → next, looping): /1→/6 dolly in,
+  // /6→/2 cover push, /2→/3 dolly in, /3→/5 blur melt, /5→/7 + loop dolly in.
+  const t = TRANSITIONS[[4, 8, 4, 6, 4, 4][(phase + 5) % 6]];
 
   /* Pause: freezes the outer cut clock, the inner rAF clocks (each
      /animation screen skips its tick while the shared flag is set),
@@ -365,7 +365,7 @@ export default function StageShow8() {
     });
   }, [leavingKey, reduced, t]);
 
-  /* Variant picker: toolbar + keys 1–9, 0. Replays the current entrance. */
+  /* Keys: Space/K pause, ,/. ±0.5s, H chrome. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -379,10 +379,6 @@ export default function StageShow8() {
       }
       if (k === ',') { stepDeltaRef.current(-0.5); return; }
       if (k === '.') { stepDeltaRef.current(0.5); return; }
-      let idx = -1;
-      if (k >= '1' && k <= '9') idx = Number(k) - 1;
-      else if (k === '0') idx = 9;
-      if (idx >= 0 && idx < TRANSITIONS.length) setVariant(idx);
       if (k === 'h' || k === 'H') setChrome((c) => !c);
     };
     window.addEventListener('keydown', onKey);
@@ -506,7 +502,7 @@ export default function StageShow8() {
                 0:00.0 / {fmt(TOTAL)} · {BEATS[0]}
               </span>
               <span className="hidden text-[11px] tabular-nums text-muted-foreground sm:block">
-                loop {cycle + 1} · T{variant + 1} {t.name} · click a beat to seek
+                loop {cycle + 1} · {t.name} · click a beat to seek
               </span>
               <button
                 onClick={() => setChrome(false)}
@@ -581,41 +577,6 @@ export default function StageShow8() {
         </button>
       )}
 
-      {/* Variant toolbar — floating segmented control, bottom-right. */}
-      {chrome && (
-      <div className="fixed bottom-[118px] right-4 z-[100] rounded-2xl border border-border bg-card/95 p-2 shadow-xl backdrop-blur">
-        <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            Transition
-          </span>
-          <span className="max-w-[140px] truncate text-[11px] font-semibold text-foreground">
-            {variant + 1} · {t.name}
-          </span>
-        </div>
-        <div className="flex gap-1" role="tablist" aria-label="Transition variants">
-          {TRANSITIONS.map((v, i) => {
-            const label = i < 9 ? `${i + 1}` : '0';
-            const on = i === variant;
-            return (
-              <button
-                key={v.name}
-                role="tab"
-                aria-selected={on}
-                title={`${label} · ${v.name}`}
-                onClick={() => setVariant(i)}
-                className={`h-8 w-8 rounded-lg text-xs font-bold tabular-nums transition-colors ${
-                  on
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      )}
     </div>
   );
 }
