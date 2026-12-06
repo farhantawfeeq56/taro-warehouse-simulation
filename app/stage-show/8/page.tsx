@@ -387,7 +387,8 @@ export default function StageShow8() {
       const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
       const el = STARTS[ph] + tIn;
       if (scrubbingRef.current) { raf = requestAnimationFrame(loop); return; }
-      if (scrubRef.current && document.activeElement !== scrubRef.current) scrubRef.current.value = String(el);
+      // Quantize to the slider step so the thumb lands exactly where the film is.
+      if (scrubRef.current && document.activeElement !== scrubRef.current) scrubRef.current.value = String(Math.min(TOTAL, Math.round(el * 10) / 10));
       if (now - last > 120 && timecodeRef.current) {
         last = now;
         timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}${pausedRef.current ? ' - paused' : ''}`;
@@ -519,6 +520,9 @@ export default function StageShow8() {
               onInput={(e) => previewScrub(parseFloat((e.target as HTMLInputElement).value))}
               onPointerDown={() => { scrubbingRef.current = true; }}
               onPointerUp={commitScrub}
+              onPointerCancel={commitScrub}
+              onFocus={() => { scrubbingRef.current = true; }}
+              onBlur={commitScrub}
               onKeyUp={commitScrub}
             />
             <div className="relative flex gap-[3px]">
