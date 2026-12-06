@@ -7,8 +7,8 @@
  * nothing restyled, no labels added). This page only choreographs them:
  *
  * /1 → (Generate press) → /6 → (arrows through all 4) → /2 → (Simulate
- * press) → /3 → (plays once) → /4 → (plays once) → /5 → (full 9s generate
- * loop) → /7 → loop.
+ * press) → /3 → (plays once) → /4 → (plays once) → /5 → (Generate press)
+ * → /7 → loop.
  *
  * Fixed film cuts: /1→/6 dolly in, /6→/2 cover push, /2→/3 dolly in,
  * /3→/4 dolly in, /4→/5 blur melt, /5→/7 + loop dolly in.
@@ -34,9 +34,8 @@ import A5 from '@/app/animation/5/page';
 import A7 from '@/app/animation/7/page';
 
 /* Reveal → cut, in seconds. Press-frame cuts use each screen's own constants:
-   /1 CLICK_T=12.2, /2 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5.
-   /5 plays its full 9s loop. */
-const DUR = [12.35, 4.9, 2.4, 4.2, 9.3, 9.2, 3.2];
+   /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3, /4 TOTAL=8.5. */
+const DUR = [12.35, 4.9, 2.4, 4.2, 9.3, 2.4, 3.2];
 
 /* Idle-until-triggered screens to keep mounted (hidden) while visible. /3 also
    pre-builds during /1 so its warehouses + simulations are ready at reveal. */
@@ -56,7 +55,7 @@ const TICKS: Record<number, { t: number; label: string }[]> = {
   2: [{ t: 2.25, label: 'Simulate press → cut @2.4' }],
   3: [{ t: 0.2, label: 'R (auto) · run 3.0s' }],
   4: [{ t: 0.2, label: 'R (auto) · run 8.5s' }],
-  5: [{ t: 2.25, label: 'Generate press (CLICK_T) · full loop, cut @9.2' }],
+  5: [{ t: 2.25, label: 'Generate press → cut @2.4' }],
   6: [],
 };
 const STARTS: number[] = [];

@@ -10,13 +10,10 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutCubic = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-/* ── Timeline (seconds, loops) - like /animation/2, plus a pre-click zoom ── */
+/* ── Timeline (seconds, loops) - like /animation/2 ── */
 const TOTAL = 9;
-const ZOOM_T0 = 1.2;
-const ZOOM_T1 = 2.0;
 const FLY_T0 = 1.4;
 const CLICK_T = 2.25;
-const SETTLE_T1 = 2.8;
 const OUT_T0 = 6.4;
 
 export default function Animation5Page() {
@@ -40,7 +37,7 @@ export default function Animation5Page() {
       const dt = (now - last.current) / 1000;
       last.current = now;
       // Button center in unscaled layout coordinates - immune to the
-      // button's own zoom/press scaling, so the cursor never shakes.
+      // button's own press scaling, so the cursor never shakes.
       const box = buttonBoxRef.current;
       if (box) {
         clickRef.current = {
@@ -64,14 +61,12 @@ export default function Animation5Page() {
 
   const click = clickRef.current;
 
-  // Button zooms out a touch before the click, dips on press, settles after.
-  const zoomP = easeOutCubic(clamp01((time - ZOOM_T0) / (ZOOM_T1 - ZOOM_T0)));
-  const settleP = easeInOutCubic(clamp01((time - CLICK_T) / (SETTLE_T1 - CLICK_T)));
+  // Button dips on press, releases soft. No zoom on entry.
   // Eased press envelope - dips in fast, releases soft. No snapping.
   const pressAmt =
     easeOutCubic(clamp01((time - CLICK_T) / 0.12)) *
     (1 - easeInOutCubic(clamp01((time - CLICK_T - 0.25) / 0.2)));
-  const btnScale = 1 + 0.07 * zoomP * (1 - settleP) - 0.08 * pressAmt;
+  const btnScale = 1 - 0.08 * pressAmt;
   const btnBright = 1 - 0.1 * pressAmt;
 
   // Cursor: flies in from bottom-right, clicks, fades out before the loop.
