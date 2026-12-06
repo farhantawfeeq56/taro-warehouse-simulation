@@ -233,11 +233,13 @@ export default function Animation4Page() {
 
   // Table closes: rises + fades as one piece.
   const tableClose = (() => {
+    // Card fades in with the first row — no empty shell at reveal.
+    const fadeIn = easeOutCubic(clamp01(time / 0.4));
     const p = easeInOutCubic(clamp01((time - TABLE_OUT_T0) / (TABLE_OUT_T1 - TABLE_OUT_T0)));
     return {
-      opacity: 1 - p,
+      opacity: (1 - p) * fadeIn,
       transform: `translateY(${-18 * p}px) scale(${1 - 0.02 * p})`,
-      visibility: (time >= TABLE_OUT_T1 ? 'hidden' : 'visible') as 'hidden' | 'visible',
+      visibility: (fadeIn <= 0 || time >= TABLE_OUT_T1 ? 'hidden' : 'visible') as 'hidden' | 'visible',
     };
   })();
 
