@@ -37,8 +37,9 @@ import A7 from '@/app/animation/7/page';
    /1 CLICK_T=12.2, /2 + /5 CLICK_T=2.25, /3 TOTAL=3. */
 const DUR = [12.35, 4.9, 2.4, 4.2, 2.4, 3.2];
 
-/* Idle-until-triggered screens to keep mounted (hidden) while visible. */
-const WARM: Record<number, number[]> = { 0: [1], 1: [3], 2: [3], 3: [4] };
+/* Idle-until-triggered screens to keep mounted (hidden) while visible. /3 also
+   pre-builds during /1 so its warehouses + simulations are ready at reveal. */
+const WARM: Record<number, number[]> = { 0: [1, 3], 1: [3], 2: [3], 3: [4] };
 
 const SCREENS = [A1, A6, A2, A3, A5, A7];
 

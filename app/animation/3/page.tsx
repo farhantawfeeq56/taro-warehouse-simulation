@@ -74,9 +74,12 @@ type Built = {
   results: SimulationResults | null;
 } | null;
 
+// Built once per page load — remounts (film loops, seeks) reuse instantly.
+let cachedBuilt: Built[] | null = null;
+
 export default function Animation3Page() {
-  const [built, setBuilt] = useState<Built[]>([null, null, null, null]);
-  const [readyCount, setReadyCount] = useState(0);
+  const [built, setBuilt] = useState<Built[]>(cachedBuilt ?? [null, null, null, null]);
+  const [readyCount, setReadyCount] = useState(cachedBuilt ? SHOWCASES.length : 0);
   const [time, setTime] = useState(0);
   const [stage, setStage] = useState({ w: 0, h: 0 });
 
@@ -108,8 +111,10 @@ export default function Animation3Page() {
 
   // Build all four warehouses + simulations once, yielding between each.
   useEffect(() => {
+    if (cachedBuilt) return;
     let cancelled = false;
     const build = async () => {
+      const all: Built[] = [null, null, null, null];
       for (let i = 0; i < SHOWCASES.length; i++) {
         await new Promise((r) => setTimeout(r, 30));
         if (cancelled) return;
@@ -127,6 +132,7 @@ export default function Animation3Page() {
         } catch {
           entry = null;
         }
+        all[i] = entry;
         const done = entry;
         setBuilt((prev) => {
           const next = [...prev];
@@ -135,6 +141,7 @@ export default function Animation3Page() {
         });
         setReadyCount(i + 1);
       }
+      if (!cancelled) cachedBuilt = all;
     };
     build();
     return () => {
@@ -214,11 +221,7 @@ export default function Animation3Page() {
   return (
     <div className="h-screen overflow-hidden bg-muted/20">
       <div ref={stageRef} className="relative flex h-full w-full items-center justify-center">
-        {!ready || !entry ? (
-          <p className="animate-pulse text-sm text-text-secondary">
-            Preparing warehouses… {readyCount}/4
-          </p>
-        ) : (
+        {ready && entry ? (
           <div
             key={idx}
             className="flex flex-col shrink-0 border border-border rounded-md overflow-hidden pointer-events-none"
@@ -238,7 +241,7 @@ export default function Animation3Page() {
               />
             </div>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Never in prod: local dev always, Vercel preview only when explicitly set. */}

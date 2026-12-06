@@ -48,9 +48,12 @@ const AVG_ORDER_SIZE = 3;
 
 type Session = ReturnType<typeof generateWarehouseSession>;
 
+// Built once per page load — remounts (film loops, seeks) reuse instantly.
+let cachedSessions: Session[] | null = null;
+
 export default function Animation6Page() {
   const [active, setActive] = useState(0);
-  const [sessions, setSessions] = useState<(Session | null)[]>([null, null, null, null]);
+  const [sessions, setSessions] = useState<(Session | null)[]>(cachedSessions ?? [null, null, null, null]);
   const [stage, setStage] = useState({ w: 0, h: 0 });
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -81,18 +84,19 @@ export default function Animation6Page() {
 
   // Build all four warehouses once, upfront — so arrow-switching never flashes loading.
   useEffect(() => {
+    if (cachedSessions) return;
     let cancelled = false;
     const build = async () => {
+      const all: (Session | null)[] = [null, null, null, null];
       for (let i = 0; i < SHOWCASES.length; i++) {
         await new Promise((r) => setTimeout(r, 30));
         if (cancelled) return;
-        let s: Session | null = null;
         try {
-          s = generateWarehouseSession(SHOWCASES[i].config, ORDER_COUNT, AVG_ORDER_SIZE);
+          all[i] = generateWarehouseSession(SHOWCASES[i].config, ORDER_COUNT, AVG_ORDER_SIZE);
         } catch {
-          s = null;
+          all[i] = null;
         }
-        const done = s;
+        const done = all[i];
         setSessions((prev) => {
           if (prev[i]) return prev;
           const next = [...prev];
@@ -100,6 +104,7 @@ export default function Animation6Page() {
           return next;
         });
       }
+      if (!cancelled && all.every(Boolean)) cachedSessions = all as Session[];
     };
     build();
     return () => {
@@ -126,9 +131,7 @@ export default function Animation6Page() {
   return (
     <div className="h-screen overflow-hidden bg-muted/20">
       <div ref={stageRef} className="relative flex h-full w-full items-center justify-center">
-        {!visible ? (
-          <p className="animate-pulse text-sm text-text-secondary">Preparing warehouse…</p>
-        ) : (
+        {visible ? (
           <div
             className="flex flex-col shrink-0 border border-border rounded-md overflow-hidden pointer-events-none"
             style={{ transform: `scale(${fitScale})` }}
@@ -147,7 +150,7 @@ export default function Animation6Page() {
               />
             </div>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Never in prod: local dev always, Vercel preview only when explicitly set. */}
