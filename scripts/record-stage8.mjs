@@ -11,6 +11,7 @@
 // Usage:
 //   npm run video:stage8
 //   npm run video:stage8 -- --url http://localhost:3000/stage-show/8 --ms 35000 --out out/stage8-1080p60.mp4
+//   npm run video:stage8 -- --portrait  # vertical 1080x1920, phone-size content fills frame
 //   npm run video:stage8 -- --display  # true-60, hands off mouse/keyboard
 //
 // Env overrides: STAGE8_URL, STAGE8_MS, STAGE8_OUT
@@ -34,10 +35,14 @@ const MS = Number(args.ms || process.env.STAGE8_MS || 35_000); // fixed: one ful
 const OUT = resolve(ROOT, args.out || process.env.STAGE8_OUT || 'out/stage8-1080p60.mp4');
 // Recording-only zoom (capture setting, design source untouched): 1.5 makes
 // the site's fixed-px type fill a 1080p video frame instead of floating small.
-const ZOOM = Number(args.zoom || process.env.STAGE8_ZOOM || 1.1);
+const PORTRAIT = args.portrait !== undefined || process.env.STAGE8_PORTRAIT;
+const ZOOM = Number(args.zoom || process.env.STAGE8_ZOOM || (PORTRAIT ? 1 : 1.1));
 const FRAMES = join(ROOT, 'out', '.stage8-frames');
-const W = 1920;
-const H = 1080;
+const W = PORTRAIT ? 1080 : 1920;
+const H = PORTRAIT ? 1920 : 1080;
+// Portrait captures a phone-size CSS viewport at 3x DPR (no CSS zoom —
+// zoom blanks fixed-position film layers in Chromium); frames come out
+// 1170x2532 and are scaled to W×H on encode.
 
 const CHROME_PATHS = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -177,7 +182,10 @@ async function recordScreencast(exe, url, ms, out) {
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--mute-audio', '--force-device-scale-factor=1'],
   });
   try {
-    const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+    const context = await browser.newContext({
+      viewport: PORTRAIT ? { width: 390, height: 844 } : { width: W, height: H },
+      deviceScaleFactor: PORTRAIT ? 3 : 1,
+    });
     const page = await context.newPage();
 
     console.log('[video] warm-up load…');
