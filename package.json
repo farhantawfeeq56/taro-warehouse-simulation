@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "video:intro": "node scripts/record-intro.mjs",
+    "video:stage8": "node scripts/record-stage8.mjs",
     "lint": "eslint .",
     "test": "vitest",
     "test:ui": "vitest --ui",
@@ -33,11 +34,11 @@
     "clsx": "^2.1.1",
     "lucide-react": "^0.564.0",
     "motion": "^13.1.1",
-    "next": "16.1.6",
+    "next": "^16.5.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "tailwind-merge": "^3.3.1",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.0",
@@ -56,6 +57,6 @@
     "tailwindcss": "^4.2.0",
     "tw-animate-css": "1.3.3",
     "typescript": "5.7.3",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   }
 }
