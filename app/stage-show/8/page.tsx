@@ -46,33 +46,6 @@ const WARM: Record<number, number[]> = { 0: [1, 3], 1: [3], 2: [3], 3: [4] };
 
 const SCREENS = [A1, A6, A2, A3, A4, A5, A7];
 
-/* Video rail metadata — exact ranges + keyframe ticks for precise notes. */
-const BEATS = ['/1 · Config', '/6 · Warehouses', '/2 · Simulate', '/3 · Routes', '/4 · Table → AI', '/5 · Generate', '/7 · Taro'];
-const TICKS: Record<number, { t: number; label: string }[]> = {
-  0: [{ t: 12.2, label: 'Generate press (CLICK_T) → cut @12.35' }],
-  1: [
-    { t: 1.2, label: 'ArrowRight → warehouse 2' },
-    { t: 1.5, label: 'ArrowRight → warehouse 3 (rapid)' },
-    { t: 1.8, label: 'ArrowRight → warehouse 4 (rapid)' },
-  ],
-  2: [{ t: 2.25, label: 'Simulate press → cut @2.4' }],
-  3: [{ t: 0.2, label: 'R (auto) · run 3.0s' }],
-  4: [{ t: 0.2, label: 'R (auto) · run 8.5s' }],
-  5: [{ t: 1.1, label: 'Generate press → cut @1.25' }],
-  6: [],
-};
-const STARTS: number[] = [];
-let TOTAL = 0;
-for (const d of DUR) {
-  STARTS.push(TOTAL);
-  TOTAL += d;
-}
-const fmt = (s: number) => {
-  const m = Math.floor(s / 60);
-  const sec = s - m * 60;
-  return `${m}:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
-};
-
 const EXPO_OUT = 'cubic-bezier(.22,1,.36,1)';
 const EASE_IN = 'cubic-bezier(.55,.06,.68,.19)';
 
@@ -238,12 +211,8 @@ export default function StageShow8() {
   const [leaving, setLeaving] = useState<{ idx: number; key: string } | null>(null);
   const [leavingStep, setLeavingStep] = useState(0);
   const [reduced, setReduced] = useState(true);
-  const [chrome, setChrome] = useState(true);
   const nodes = useRef(new Map<string, HTMLElement>());
-  const stepRef = useRef(step);
-  stepRef.current = step;
   const mountRef = useRef(0);
-  const timecodeRef = useRef<HTMLSpanElement>(null);
   const phase = step % 7;
   const cycle = Math.floor(step / 7);
   // Chosen film cuts (edge i = screen i → next, looping): /1→/6 dolly in,
@@ -252,7 +221,7 @@ export default function StageShow8() {
 
   /* Pause: freezes the outer cut clock, the inner rAF clocks (each
      /animation screen skips its tick while the shared flag is set),
-     WAAPI entrances and CSS keyframes. Space / K or the rail button. */
+     WAAPI entrances and CSS keyframes. Space / K. */
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const heldRef = useRef(0);
@@ -284,61 +253,14 @@ export default function StageShow8() {
   const toggleRef = useRef(togglePaused);
   toggleRef.current = togglePaused;
 
-  /* Exact-timestamp seek. Forward-only: a target at/behind the slider
-     (or on the current screen) cuts to the next loop, so every seek lands
-     on a fresh mount. /3 + /4 need their R trigger, so clamp to beat start. */
-  const seekHeldRef = useRef<number | null>(null);
-  // Same-beat nudges bump this so the beat remounts fresh at the new offset.
-  const [replay, setReplay] = useState(0);
-  const seekTime = (g: number) => {
-    const gg = Math.min(Math.max(g, 0), TOTAL - 0.01);
-    let idx = DUR.length - 1;
-    for (let i = 0; i < DUR.length; i++) {
-      if (gg < STARTS[i] + DUR[i]) { idx = i; break; }
-    }
-    let off = gg - STARTS[idx];
-    if ((idx === 3 || idx === 4) && off > 0.2) off = 0;
-    const s = stepRef.current;
-    let target = Math.floor(s / 7) * 7 + idx;
-    if (target <= s) target += 7;
-    seekHeldRef.current = off;
-    setStep(target);
-  };
-  /* ±0.5s steppers. Same beat → restart it at the nudged offset (fresh
-     mount, timers rescheduled). Another beat → cut there (fresh mount,
-     backward allowed, no next-loop push). */
-  const stepDelta = (d: number) => {
-    const s = stepRef.current;
-    const ph = s % 7;
-    const el = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((performance.now() - mountRef.current) / 1000, 0)), DUR[ph]);
-    const g = Math.min(Math.max(STARTS[ph] + el + d, 0), TOTAL - 0.01);
-    let idx = DUR.length - 1;
-    for (let i = 0; i < DUR.length; i++) {
-      if (g < STARTS[i] + DUR[i]) { idx = i; break; }
-    }
-    let off = g - STARTS[idx];
-    if ((idx === 3 || idx === 4) && off > 0.2) off = 0;
-    const target = Math.floor(s / 7) * 7 + idx;
-    if (target === s) {
-      heldRef.current = off;
-      seekHeldRef.current = null;
-      setReplay((r) => r + 1);
-      return;
-    }
-    seekHeldRef.current = off;
-    setStep(target);
-  };
-  const stepDeltaRef = useRef(stepDelta);
-  stepDeltaRef.current = stepDelta;
-
   /* Retain the outgoing screen in the same commit as the cut, under its
      exact live key — otherwise its node unmounts before it can exit. */
   if (leavingStep !== step) {
     setLeavingStep(step);
     if (step > 0) {
       const prev = (step - 1) % 7;
-      // Exact live key (incl. replay) — otherwise the node remounts fresh and flashes.
-      setLeaving({ idx: prev, key: `${Math.floor((step - 1) / 7)}-${prev}-r${replay}` });
+      // Exact live key — otherwise the node remounts fresh and flashes.
+      setLeaving({ idx: prev, key: `${Math.floor((step - 1) / 7)}-${prev}` });
     } else {
       setLeaving(null);
     }
@@ -363,13 +285,13 @@ export default function StageShow8() {
   /* Enter: staged off-canvas, holds, decelerates in with a settle. */
   useLayoutEffect(() => {
     if (reduced) return;
-    nodes.current.get(`${cycle}-${phase}-r${replay}`)?.animate(t.enterKf, {
+    nodes.current.get(`${cycle}-${phase}`)?.animate(t.enterKf, {
       duration: t.enterDur,
       delay: t.enterDelay,
       easing: t.enterEase,
       fill: 'both',
     });
-  }, [step, phase, cycle, reduced, t, replay]);
+  }, [step, phase, cycle, reduced, t]);
 
   /* Exit: accelerates out the moment the cut lands. */
   const leavingKey = leaving?.key;
@@ -387,7 +309,7 @@ export default function StageShow8() {
     });
   }, [leavingKey, reduced, t]);
 
-  /* Keys: Space/K pause, ,/. ±0.5s, H chrome. */
+  /* Keys: Space/K pause. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -397,46 +319,15 @@ export default function StageShow8() {
       if (k === ' ' || k === 'k' || k === 'K') {
         e.preventDefault();
         toggleRef.current();
-        return;
       }
-      if (k === ',') { stepDeltaRef.current(-0.5); return; }
-      if (k === '.') { stepDeltaRef.current(0.5); return; }
-      if (k === 'h' || k === 'H') setChrome((c) => !c);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  /* Slider + timecode — direct DOM writes, no re-renders. */
-  useEffect(() => {
-    let raf = 0;
-    let last = 0;
-    const loop = (now: number) => {
-      const s = stepRef.current;
-      const ph = s % 7;
-      const tIn = Math.min(heldRef.current + (pausedRef.current ? 0 : Math.max((now - mountRef.current) / 1000, 0)), DUR[ph]);
-      const el = STARTS[ph] + tIn;
-      if (now - last > 120 && timecodeRef.current) {
-        last = now;
-        timecodeRef.current.textContent = `${fmt(el)} / ${fmt(TOTAL)} · ${BEATS[ph]}${pausedRef.current ? ' - paused' : ''}`;
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  const seek = (idx: number) => {
-    const s = stepRef.current;
-    let target = Math.floor(s / 7) * 7 + idx;
-    if (target <= s) target += 7;
-    setStep(target);
-  };
-
   /* Reset the held clock whenever the film cuts to a new screen. */
   useEffect(() => {
-    heldRef.current = seekHeldRef.current ?? 0;
-    seekHeldRef.current = null;
+    heldRef.current = 0;
   }, [step]);
 
   /* Drive each screen keys + advance. Pause-aware: while paused the
@@ -474,7 +365,7 @@ export default function StageShow8() {
       timersRef.current.forEach((timer) => window.clearTimeout(timer));
       timersRef.current = [];
     };
-  }, [step, phase, paused, replay]);
+  }, [step, phase, paused]);
 
   const warm = WARM[phase] ?? [];
 
@@ -487,7 +378,7 @@ export default function StageShow8() {
         const isLeaving = leaving?.idx === idx;
         if (!isVis && !isWarm && !isLeaving) return null;
         const C = SCREENS[idx];
-        const renderKey = isLeaving && leaving ? leaving.key : `${cycle}-${idx}-r${replay}`;
+        const renderKey = isLeaving && leaving ? leaving.key : `${cycle}-${idx}`;
         return (
           <div
             key={renderKey}
@@ -508,99 +399,6 @@ export default function StageShow8() {
           </div>
         );
       })}
-
-      {/* Video rail — beats, keyframe ticks, ±0.5s steppers, click-to-seek. */}
-      {chrome && (
-        <div className="fixed inset-x-4 bottom-4 z-[90]">
-          <div className="rounded-2xl border border-border bg-card/95 px-3 pb-2.5 pt-2 shadow-xl backdrop-blur">
-            <div className="flex items-center justify-between gap-3 pb-1.5">
-              <button
-                onClick={togglePaused}
-                aria-pressed={paused}
-                title="Pause / resume (Space)"
-                className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold text-foreground hover:bg-muted"
-              >
-                {paused ? 'Resume' : 'Pause'}
-              </button>
-              <span ref={timecodeRef} className="text-[11px] font-semibold tabular-nums text-foreground">
-                0:00.0 / {fmt(TOTAL)} · {BEATS[0]}
-              </span>
-              <span className="hidden text-[11px] tabular-nums text-muted-foreground sm:block">
-                loop {cycle + 1} · {t.name} · click a beat to seek
-              </span>
-              <button
-                onClick={() => setChrome(false)}
-                title="Hide chrome (H)"
-                className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                Hide (H)
-              </button>
-            </div>
-            <div className="mb-1.5 flex gap-[3px]">
-              <button
-                onClick={() => stepDeltaRef.current(-0.5)}
-                title="Back 0.5s (,)"
-                aria-label="Back 0.5 seconds"
-                className="flex-1 rounded-lg border border-border px-2 py-1 text-[11px] font-bold tabular-nums text-foreground transition-colors hover:bg-muted"
-              >
-                ← 0.5s
-              </button>
-              <button
-                onClick={() => stepDeltaRef.current(0.5)}
-                title="Forward 0.5s (.)"
-                aria-label="Forward 0.5 seconds"
-                className="flex-1 rounded-lg border border-border px-2 py-1 text-[11px] font-bold tabular-nums text-foreground transition-colors hover:bg-muted"
-              >
-                0.5s →
-              </button>
-            </div>
-            <div className="relative flex gap-[3px]">
-              {BEATS.map((b, i) => {
-                const on = i === phase;
-                return (
-                  <button
-                    key={b}
-                    onClick={() => seek(i)}
-                    title={`${b} · ${fmt(STARTS[i])}–${fmt(STARTS[i] + DUR[i])}${(TICKS[i] ?? []).map((tk) => `\n@${fmt(tk.t)} ${tk.label}`).join('')}`}
-                    className={`relative h-11 min-w-0 overflow-hidden rounded-lg border px-2 text-left transition-colors ${
-                      on
-                        ? 'border-primary/60 bg-primary/10'
-                        : 'border-border hover:border-foreground/30 hover:bg-muted'
-                    }`}
-                    style={{ flexGrow: DUR[i], flexBasis: 0 }}
-                  >
-                    <span className="block truncate text-[11px] font-bold leading-tight text-foreground">
-                      {b}
-                    </span>
-                    <span className="block text-[10px] tabular-nums leading-tight text-muted-foreground">
-                      {fmt(STARTS[i])}–{fmt(STARTS[i] + DUR[i])}
-                    </span>
-                    {(TICKS[i] ?? []).map((tk) => (
-                      <span
-                        key={tk.t}
-                        title={`Jump to @${fmt(tk.t)} ${tk.label}`}
-                        onClick={(e) => { e.stopPropagation(); seekTime(STARTS[i] + tk.t); }}
-                        className="absolute bottom-1 h-2 w-[3px] cursor-pointer rounded-full bg-amber-500 hover:bg-amber-400"
-                        style={{ left: `${(tk.t / DUR[i]) * 100}%` }}
-                      />
-                    ))}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-      {!chrome && (
-        <button
-          onClick={() => setChrome(true)}
-          title="Show chrome (H)"
-          className="fixed bottom-4 right-4 z-[100] rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground shadow-xl backdrop-blur hover:text-foreground"
-        >
-          Rail (H)
-        </button>
-      )}
-
     </div>
   );
 }
