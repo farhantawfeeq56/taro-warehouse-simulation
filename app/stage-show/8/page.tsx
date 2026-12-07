@@ -11,7 +11,7 @@
  * → /7 → loop.
  *
  * Fixed film cuts: /1→/6 dolly in, /6→/2 button tap, /2→/3 dolly in,
- * /3→/4 dolly in, /4→/5 blur melt, /5→/7 + loop dolly in.
+ * /3→/4 dolly in, /4→/5 dolly in, /5→/7 + loop dolly in.
  *
  * Transition design (wrapper-level keyframes, Web Animations API):
  * - Spatial model: the story moves forward, so most variants push left.
@@ -247,9 +247,8 @@ export default function StageShow8() {
   const phase = step % 7;
   const cycle = Math.floor(step / 7);
   // Chosen film cuts (edge i = screen i → next, looping): /1→/6 dolly in,
-  // /6→/2 button tap, /2→/3 + /3→/4 dolly in, /4→/5 blur melt,
-  // /5→/7 + loop dolly in.
-  const t = TRANSITIONS[[4, 10, 4, 4, 6, 4, 4][(phase + 6) % 7]];
+  // /6→/2 button tap, /2→/3 + /3→/4 + /4→/5 + /5→/7 + loop dolly in.
+  const t = TRANSITIONS[[4, 10, 4, 4, 4, 4, 4][(phase + 6) % 7]];
 
   /* Pause: freezes the outer cut clock, the inner rAF clocks (each
      /animation screen skips its tick while the shared flag is set),
