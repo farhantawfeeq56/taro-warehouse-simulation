@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 8 — The ordered film, exactly as /animation/1–7 play.
+ * /thumbnail — The ordered film, exactly as /animation/1–7 play.
  *
  * The original screens are rendered untouched (same components, same UI —
  * nothing restyled, no labels added). This page only choreographs them:
@@ -427,13 +427,6 @@ export default function StageShow8() {
           </div>
         );
       })}
-      {!started && (
-        <div className="absolute inset-x-0 bottom-8 z-30 flex justify-center">
-          <div className="rounded-full bg-[#111]/80 px-4 py-2 text-[13px] font-semibold text-white">
-            Press R to play
-          </div>
-        </div>
-      )}
     </div>
   );
 }

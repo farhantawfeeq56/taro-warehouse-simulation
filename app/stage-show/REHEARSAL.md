@@ -1,4 +1,4 @@
-# REHEARSAL — /stage-show/8 (the ordered film)
+# REHEARSAL — /thumbnail (the ordered film)
 
 The only product shot kept. Renders the /animation/1–7 screens untouched, in
 order /1 → /6 → /2 → /3 → /4 → /5 → /7, looping. Cuts land inside the
@@ -11,7 +11,7 @@ button-press frame (see DUR + TICKS in `8/page.tsx`).
   CSS keyframes. Timecode shows `elapsed / total · beat - paused`.
 - 1–9 / 0: 10 WAAPI transition variants, replays current entrance.
 - H: hide/show chrome. Click a beat to seek.
-- /stage-show redirects here; /animation/1–7 are the source screens.
+- /stage-show redirects here; /thumbnail is the film route; /animation/1–7 are the source screens.
 
 ## Not checked
 

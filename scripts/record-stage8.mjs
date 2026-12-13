@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Records /stage-show/8 as a real-time 1920x1080 @ 60fps MP4.
+// Records /thumbnail as a real-time 1920x1080 @ 60fps MP4.
 //
 // Captures the ACTUAL rendered page (layout, fonts, motion timing) -
 // headless CDP screencast encoded to CFR 60fps MP4 (runs in the
@@ -10,7 +10,7 @@
 //
 // Usage:
 //   npm run video:stage8
-//   npm run video:stage8 -- --url http://localhost:3000/stage-show/8 --ms 35000 --out out/stage8-1080p60.mp4
+//   npm run video:stage8 -- --url http://localhost:3000/thumbnail --ms 35000 --out out/stage8-1080p60.mp4
 //   npm run video:stage8 -- --portrait  # vertical 1080x1920, phone-size content fills frame
 //   npm run video:stage8 -- --display  # true-60, hands off mouse/keyboard
 //
@@ -30,7 +30,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const args = Object.fromEntries(
   process.argv.slice(2).flatMap((a, i, arr) => (a.startsWith('--') ? [[a.slice(2), arr[i + 1]]] : [])),
 );
-const PAGE_URL = args.url || process.env.STAGE8_URL || 'http://localhost:3100/stage-show/8'; // :3100 → script serves a clean production build (no dev badges)
+const PAGE_URL = args.url || process.env.STAGE8_URL || 'http://localhost:3100/thumbnail'; // :3100 → script serves a clean production build (no dev badges)
 const MS = Number(args.ms || process.env.STAGE8_MS || 35_000); // fixed: one full film loop (~32.6s) + margin
 const OUT = resolve(ROOT, args.out || process.env.STAGE8_OUT || 'out/stage8-1080p60.mp4');
 // Recording-only zoom (capture setting, design source untouched): 1.5 makes
@@ -77,9 +77,9 @@ async function ensureServer(url) {
     return null;
   }
   const port = new URL(url).port || '3100';
-  // Rebuild if .next is missing or predates the /stage-show/8 route (stale build → 404 → blank video).
-  if (!existsSync(join(ROOT, '.next')) || !existsSync(join(ROOT, '.next', 'server', 'app', 'stage-show', '8'))) {
-    console.log('[video] (re)building production bundle for /stage-show/8…');
+  // Rebuild if .next is missing or predates the /thumbnail route (stale build → 404 → blank video).
+  if (!existsSync(join(ROOT, '.next')) || !existsSync(join(ROOT, '.next', 'server', 'app', 'thumbnail'))) {
+    console.log('[video] (re)building production bundle for /thumbnail…');
     const b = spawnSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'inherit', shell: true });
     if (b.status !== 0) throw new Error('next build failed');
   }
@@ -166,6 +166,7 @@ async function recordGdigrab(exe, url, ms, out) {
     });
     await sleep(600); // let the grabber lock onto the fullscreen window
     await page.goto(url, { waitUntil: 'commit' }); // animation clock starts at first paint
+    await page.keyboard.press('r'); // entry gate: the film holds its first frame until R
     if (ZOOM !== 1) await page.evaluate((z) => { document.body.style.zoom = String(z); }, ZOOM);
     await done;
     console.log(`[video] done → ${out}`);
@@ -207,6 +208,7 @@ async function recordScreencast(exe, url, ms, out) {
     console.log(`[video] recording @ ${W}x${H} fixed ${ms}ms (one film loop)…`);
     await session.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
     await page.goto(url, { waitUntil: 'commit' });
+    await page.keyboard.press('r'); // entry gate: the film holds its first frame until R
     if (ZOOM !== 1) await page.evaluate((z) => { document.body.style.zoom = String(z); }, ZOOM);
     // Fixed-duration: the film loops, so capture one full pass from first paint.
     await sleep(ms);
