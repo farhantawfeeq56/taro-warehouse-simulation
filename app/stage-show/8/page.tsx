@@ -370,8 +370,8 @@ export default function StageShow8() {
   const warm = WARM[phase] ?? [];
 
   return (
-    <div ref={filmRootRef} data-film-paused={paused || undefined} className="fixed inset-0 overflow-hidden bg-background">
-      <style>{`[data-film-paused] *{animation-play-state:paused !important}`}</style>
+    <div ref={filmRootRef} data-film-paused={paused || undefined} className="fixed inset-0 overflow-hidden bg-[#F3F4F1]">
+      <style>{`[data-film-paused] *{animation-play-state:paused !important} .bg-background{background-color:#F3F4F1 !important} .bg-muted\\/20{background-color:#F3F4F1 !important}`}</style>
       {[0, 1, 2, 3, 4, 5, 6].map((idx) => {
         const isVis = idx === phase;
         const isWarm = warm.includes(idx);
