@@ -37,7 +37,7 @@ import A7 from '@/app/animation/7/page';
    /1 CLICK_T=12.2, /2 CLICK_T=2.25, /5 CLICK_T=1.1, /3 TOTAL=3, /4 TOTAL=8.5.
    /3 cuts 0.3s after its run settles; /4 cuts 0.5s after typing ends;
    /6 cuts 0.8s after landing on warehouse 4. */
-const DUR = [12.35, 2.6, 2.4, 3.5, 7.3, 1.25, 3.2];
+const DUR = [12.35, 3.6, 2.4, 3.5, 7.3, 1.25, 3.2];
 
 /* Idle-until-triggered screens to keep mounted (hidden) while visible. /3 also
    pre-builds during /1 so its warehouses + simulations are ready at reveal.
@@ -383,12 +383,11 @@ export default function StageShow8() {
         ),
       );
     };
-    // /6 is arrow-driven: 1→2 as normal, then a rapid 2→3→4 to land on
-    // the last warehouse, then cut.
+    // /6 is arrow-driven: even 0.8s steps through all 4, then cut.
     if (phase === 1) {
       press('ArrowRight', 1.2);
-      press('ArrowRight', 1.5);
-      press('ArrowRight', 1.8);
+      press('ArrowRight', 2.0);
+      press('ArrowRight', 2.8);
     }
     // /3 and /4 play once per R: their builds finished while hidden.
     if (phase === 3) press('r', 0.2);
