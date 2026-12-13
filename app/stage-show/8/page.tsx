@@ -224,6 +224,11 @@ export default function StageShow8() {
      WAAPI entrances and CSS keyframes. Space / K. */
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
+  /* Entry gate: the film holds its opening frame (inner rAF clocks
+     frozen, no cut timers) until the viewer presses R. Not a pause —
+     no paused chrome, just the still first frame. */
+  const [started, setStarted] = useState(false);
+  const startedRef = useRef(false);
   const heldRef = useRef(0);
   const timersRef = useRef<number[]>([]);
   const filmRootRef = useRef<HTMLDivElement | null>(null);
@@ -253,6 +258,23 @@ export default function StageShow8() {
   const toggleRef = useRef(togglePaused);
   toggleRef.current = togglePaused;
 
+  const startFilm = () => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    pausedRef.current = false;
+    (window as any).__TARO_FILM_PAUSED = false;
+    try {
+      const anims = filmRootRef.current?.getAnimations({ subtree: true }) ?? [];
+      (anims as Animation[]).forEach((a) => a.play());
+    } catch {
+      /* outer + rAF clocks still start */
+    }
+    setPaused(false);
+    setStarted(true);
+  };
+  const startRef = useRef(startFilm);
+  startRef.current = startFilm;
+
   /* Retain the outgoing screen in the same commit as the cut, under its
      exact live key — otherwise its node unmounts before it can exit. */
   if (leavingStep !== step) {
@@ -268,7 +290,7 @@ export default function StageShow8() {
 
   useEffect(() => {
     setReduced(!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    (window as any).__TARO_FILM_PAUSED = false;
+    (window as any).__TARO_FILM_PAUSED = true;
     return () => {
       (window as any).__TARO_FILM_PAUSED = false;
       pausedRef.current = false;
@@ -284,14 +306,14 @@ export default function StageShow8() {
 
   /* Enter: staged off-canvas, holds, decelerates in with a settle. */
   useLayoutEffect(() => {
-    if (reduced) return;
+    if (reduced || !startedRef.current) return;
     nodes.current.get(`${cycle}-${phase}`)?.animate(t.enterKf, {
       duration: t.enterDur,
       delay: t.enterDelay,
       easing: t.enterEase,
       fill: 'both',
     });
-  }, [step, phase, cycle, reduced, t]);
+  }, [step, phase, cycle, reduced, t, started]);
 
   /* Exit: accelerates out the moment the cut lands. */
   const leavingKey = leaving?.key;
@@ -309,13 +331,19 @@ export default function StageShow8() {
     });
   }, [leavingKey, reduced, t]);
 
-  /* Keys: Space/K pause. */
+  /* Keys: R enters, Space/K pause. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
+      if (k === 'r' || k === 'R') {
+        // Entry key: real presses only — the film's own synthetic
+        // dispatches for /3 + /4 are untrusted and must not retrigger.
+        if (!startedRef.current && e.isTrusted) startRef.current();
+        return;
+      }
       if (k === ' ' || k === 'k' || k === 'K') {
         e.preventDefault();
         toggleRef.current();
@@ -336,7 +364,7 @@ export default function StageShow8() {
   useEffect(() => {
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
     timersRef.current = [];
-    if (pausedRef.current) return;
+    if (pausedRef.current || !startedRef.current) return;
     mountRef.current = performance.now();
     const base = heldRef.current;
     const press = (key: string, at: number) => {
@@ -365,12 +393,12 @@ export default function StageShow8() {
       timersRef.current.forEach((timer) => window.clearTimeout(timer));
       timersRef.current = [];
     };
-  }, [step, phase, paused]);
+  }, [step, phase, paused, started]);
 
   const warm = WARM[phase] ?? [];
 
   return (
-    <div ref={filmRootRef} data-film-paused={paused || undefined} className="fixed inset-0 overflow-hidden bg-[#F3F4F1]">
+    <div ref={filmRootRef} data-film-paused={paused || !started || undefined} className="fixed inset-0 overflow-hidden bg-[#F3F4F1]">
       <style>{`[data-film-paused] *{animation-play-state:paused !important} .bg-background{background-color:#F3F4F1 !important} .bg-muted\\/20{background-color:#F3F4F1 !important}`}</style>
       {[0, 1, 2, 3, 4, 5, 6].map((idx) => {
         const isVis = idx === phase;
@@ -399,6 +427,13 @@ export default function StageShow8() {
           </div>
         );
       })}
+      {!started && (
+        <div className="absolute inset-x-0 bottom-8 z-30 flex justify-center">
+          <div className="rounded-full bg-[#111]/80 px-4 py-2 text-[13px] font-semibold text-white">
+            Press R to play
+          </div>
+        </div>
+      )}
     </div>
   );
 }
