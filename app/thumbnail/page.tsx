@@ -331,7 +331,10 @@ export default function StageShow8() {
     });
   }, [leavingKey, reduced, t]);
 
-  /* Keys: R enters, Space/K pause. */
+  /* Keys: R enters, Space/K pause. The R listener is capture-phase so the
+     film sees real presses before the pre-mounted hidden screens do: a
+     real R would otherwise pre-play hidden /3 + /4 (they finish invisibly,
+     then flash their final routes for a beat on reveal before their cue). */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -339,9 +342,12 @@ export default function StageShow8() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === 'r' || k === 'R') {
-        // Entry key: real presses only — the film's own synthetic
-        // dispatches for /3 + /4 are untrusted and must not retrigger.
-        if (!startedRef.current && e.isTrusted) startRef.current();
+        // Synthetic cues for /3 + /4 are untrusted: let them through.
+        if (!e.isTrusted) return;
+        // Swallow real presses: hidden screens must not pre-play, and a
+        // mid-film press must not desync the visible beat from the cut clock.
+        e.stopPropagation();
+        if (!startedRef.current) startRef.current();
         return;
       }
       if (k === ' ' || k === 'k' || k === 'K') {
@@ -349,8 +355,8 @@ export default function StageShow8() {
         toggleRef.current();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
   /* Reset the held clock whenever the film cuts to a new screen. */
